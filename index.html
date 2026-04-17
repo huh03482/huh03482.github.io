@@ -1,143 +1,122 @@
 <!DOCTYPE html>
 <html lang="vi">
 <head>
-<meta charset="UTF-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>IPTV Web App Pro</title>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Mini Wikipedia</title>
 
-<!-- HLS.js & Shaka -->
-<script src="https://cdn.jsdelivr.net/npm/hls.js@latest"></script>
-<script src="https://cdn.jsdelivr.net/npm/shaka-player@4.7.9/dist/shaka-player.compiled.js"></script>
+<!-- Roboto Font (Light) -->
+<link href="https://fonts.googleapis.com/css2?family=Roboto:wght@300;400;500&display=swap" rel="stylesheet">
 
 <style>
-:root{--bg:#0f172a;--card:#1e293b;--accent:#38bdf8;--text:#e2e8f0}
-body{margin:0;background:var(--bg);color:var(--text);font-family:Arial}
-header{padding:14px;text-align:center;background:var(--card);font-size:18px}
-.wrap{display:flex;gap:10px;padding:10px}
-.left{width:35%;background:var(--card);border-radius:12px;padding:10px;display:flex;flex-direction:column}
-.right{flex:1;background:var(--card);border-radius:12px;padding:10px}
-input,textarea{width:100%;padding:8px;margin-bottom:8px;border-radius:8px;border:none}
-button{padding:10px;border:none;border-radius:10px;background:var(--accent);cursor:pointer;font-weight:bold;margin-bottom:6px}
-.list{overflow:auto;height:55vh}
-.item{padding:8px;border-bottom:1px solid #334155;cursor:pointer}
-.item:hover{background:#334155}
-video{width:100%;height:60vh;background:black;border-radius:10px}
-.small{font-size:12px;opacity:.7}
+body{
+    margin:0;
+    font-family:'Roboto', sans-serif;
+    font-weight:300;
+    background:#f8f9fa;
+    color:#202122;
+}
+header{
+    background:white;
+    padding:15px;
+    border-bottom:1px solid #ccc;
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+}
+header h1{
+    margin:0;
+    font-size:20px;
+    font-weight:400;
+}
+.container{
+    max-width:900px;
+    margin:auto;
+    padding:20px;
+}
+input{
+    width:100%;
+    padding:12px;
+    border:1px solid #ccc;
+    border-radius:6px;
+    margin-bottom:15px;
+    font-weight:300;
+}
+.card{
+    background:white;
+    padding:20px;
+    border-radius:10px;
+    box-shadow:0 2px 8px rgba(0,0,0,0.1);
+}
+h2{
+    margin-top:0;
+    font-weight:400;
+}
+p{
+    font-weight:300;
+    line-height:1.6;
+}
+a{
+    color:#3366cc;
+    text-decoration:none;
+    font-weight:400;
+}
+a:hover{text-decoration:underline}
+.small{
+    font-size:13px;
+    color:#555;
+    font-weight:300;
+}
 </style>
 </head>
 <body>
-<header>📺 IPTV Web App Pro</header>
 
-<div class="wrap">
+<header>
+    <h1>📖 Mini Wikipedia</h1>
+</header>
 
-<div class="left">
-<textarea id="m3u" rows="6" placeholder="Paste M3U here..."></textarea>
-<input id="search" placeholder="Search channel..." />
+<div class="container">
+    <input id="search" placeholder="Tìm kiếm Wikipedia... (ví dụ: Việt Nam, Internet)" />
 
-<input id="ua" placeholder="User-Agent (optional)" />
-<input id="ref" placeholder="Referrer (optional)" />
-
-<button onclick="loadM3U()">📥 Load M3U</button>
-<button onclick="clearList()">🗑 Clear</button>
-
-<div class="list" id="list"></div>
-</div>
-
-<div class="right">
-<video id="video" controls autoplay></video>
-<div class="small" id="info"></div>
-</div>
-
+    <div class="card" id="result">
+        <p class="small">Nhập từ khóa để tìm kiếm...</p>
+    </div>
 </div>
 
 <script>
-let channels = [];
-let video = document.getElementById('video');
+let box = document.getElementById('result');
 
-function parseM3U(text){
-    let lines = text.split('\n');
-    let result = [];
-    for(let i=0;i<lines.length;i++){
-        if(lines[i].startsWith('#EXTINF')){
-            let name = lines[i].split(',').pop().trim();
-            let url = lines[i+1]?.trim();
-            if(url && !url.startsWith('#')){
-                result.push({name,url});
-            }
-        }
+document.getElementById('search').addEventListener('keypress', function(e){
+    if(e.key === 'Enter'){
+        searchWiki(this.value);
     }
-    return result;
-}
+});
 
-function loadM3U(){
-    let text = document.getElementById('m3u').value;
-    channels = parseM3U(text);
-    renderList(channels);
-}
+function searchWiki(query){
+    if(!query) return;
 
-function renderList(list){
-    let container = document.getElementById('list');
-    container.innerHTML = '';
-    list.forEach(ch => {
-        let div = document.createElement('div');
-        div.className='item';
-        div.innerText = ch.name;
-        div.onclick = ()=>play(ch);
-        container.appendChild(div);
+    box.innerHTML = 'Đang tải...';
+
+    fetch(`https://vi.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(query)}`)
+    .then(res => res.json())
+    .then(data => {
+        if(data.type === 'disambiguation'){
+            box.innerHTML = `<h2>${data.title}</h2><p>${data.extract}</p>`;
+            return;
+        }
+
+        box.innerHTML = `
+            <h2>${data.title}</h2>
+            ${data.thumbnail ? `<img src="${data.thumbnail.source}" style="max-width:100%;border-radius:8px;margin-bottom:10px">` : ''}
+            <p>${data.extract}</p>
+            <a href="${data.content_urls.desktop.page}" target="_blank">Xem đầy đủ trên Wikipedia →</a>
+        `;
+    })
+    .catch(err => {
+        box.innerHTML = 'Không tìm thấy hoặc lỗi API';
     });
 }
-
-function play(ch){
-    let url = ch.url;
-    let ua = document.getElementById('ua').value;
-    let ref = document.getElementById('ref').value;
-
-    document.getElementById('info').innerText = ch.name + "\n" + url;
-
-    if(video.hls) video.hls.destroy();
-    if(video.shaka) video.shaka.destroy();
-
-    if(url.includes('.m3u8')){
-        if(Hls.isSupported()){
-            let hls = new Hls({xhrSetup: function(xhr){
-                if(ua) xhr.setRequestHeader('User-Agent', ua);
-                if(ref) xhr.setRequestHeader('Referer', ref);
-            }});
-            hls.loadSource(url);
-            hls.attachMedia(video);
-            video.hls = hls;
-        } else {
-            video.src = url;
-        }
-    }
-    else if(url.includes('.mpd')){
-        let player = new shaka.Player(video);
-        if(ua || ref){
-            player.getNetworkingEngine().registerRequestFilter((type, request)=>{
-                if(ua) request.headers['User-Agent'] = ua;
-                if(ref) request.headers['Referer'] = ref;
-            });
-        }
-        player.load(url).catch(e=>alert('Error: '+e));
-        video.shaka = player;
-    }
-    else{
-        video.src = url;
-    }
-}
-
-function clearList(){
-    channels = [];
-    renderList([]);
-}
-
-// search
-document.getElementById('search').addEventListener('input', function(){
-    let q = this.value.toLowerCase();
-    let filtered = channels.filter(c=>c.name.toLowerCase().includes(q));
-    renderList(filtered);
-});
 </script>
 
 </body>
-  </html>
+</html>
